@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doctors & Staff — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div class="modal-overlay" id="modal-doctor">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add Doctor</span>
+      <button class="modal-close" onclick="closeModal('modal-doctor')"><i class="ti ti-x"></i></button>
+    </div>
+    <input type="hidden" id="d-id">
+    <div class="form-group"><label class="form-label">Full Name</label><input class="form-input" id="d-name" placeholder="Dr. Aisha Patel"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Specialty</label><select class="form-input" id="d-spec"><option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option><option>Dermatology</option><option>Oncology</option><option>ENT</option><option>Endocrinology</option><option>Psychiatry</option></select></div>
+      <div class="form-group"><label class="form-label">Years Experience</label><input class="form-input" id="d-exp" type="number" placeholder="12"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="d-email" type="email" placeholder="doctor@clinic.com"></div>
+      <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="d-phone" placeholder="+20 100 000 0000"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-input" id="d-status"><option value="available">Available</option><option value="on-call">On Call</option><option value="in-surgery">In Surgery</option><option value="off-duty">Off Duty</option></select></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="closeModal('modal-doctor')">Cancel</button>
+      <button class="btn btn-primary" id="d-submit"><i class="ti ti-user-plus"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Doctors & Staff</h1><p id="doc-count">Loading staff directory…</p></div>
+      <div class="btn-row">
+        <button class="btn" id="export-btn"><i class="ti ti-download"></i> Export</button>
+        <button class="btn btn-primary" onclick="openAddModal()"><i class="ti ti-user-plus"></i> Add Staff</button>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="search-row" style="margin-bottom:0">
+        <div class="search-wrap"><i class="ti ti-search"></i><input type="text" class="search-input" id="search-input" placeholder="Search doctors by name or specialty…"></div>
+        <select class="filter" id="filter-spec">
+          <option value="">All Specialties</option>
+          <option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option><option>Dermatology</option><option>Oncology</option><option>ENT</option><option>Endocrinology</option><option>Psychiatry</option>
+        </select>
+        <select class="filter" id="filter-status">
+          <option value="">All Status</option>
+          <option value="available">Available</option><option value="on-call">On Call</option><option value="in-surgery">In Surgery</option><option value="off-duty">Off Duty</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid g4" id="doctor-cards" style="margin-bottom:16px"><div class="metric"><div class="spinner"></div></div></div>
+    <div class="pagination">
+      <span style="font-size:12px;color:var(--t2)" id="page-info"></span>
+      <div class="page-btns" id="page-btns"></div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('doctors');
+
+let state = { page: 1, limit: 16, search: '', specialty: '', status: '' };
+
+async function loadDoctors() {
+  const params = { page: state.page, limit: state.limit, sort: 'id:desc' };
+  if (state.search) params.search = state.search;
+  if (state.specialty) params.department = state.specialty;
+  if (state.status) params.status = state.status;
+
+  const res = await Api.list('doctors', params);
+  document.getElementById('doc-count').textContent = `${res.total.toLocaleString()} medical staff in the system`;
+
+  document.getElementById('doctor-cards').innerHTML = res.data.length ? res.data.map(d => `
+    <div class="card" style="text-align:center;position:relative">
+      <div style="position:absolute;top:10px;right:10px;display:flex;gap:4px">
+        <button class="btn btn-sm btn-icon" title="Edit" onclick="openEditModal(${d.id})"><i class="ti ti-edit"></i></button>
+        <button class="btn btn-sm btn-icon" title="Delete" onclick="deleteDoctor(${d.id})"><i class="ti ti-trash"></i></button>
+      </div>
+      <div style="width:56px;height:56px;border-radius:50%;background:${colorFor(d.name)}18;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:18px;font-weight:600;color:${colorFor(d.name)}">${(d.name||'').split(' ').pop().slice(0,2).toUpperCase()}</div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:3px">${escapeHtml(d.name)}</div>
+      <div style="font-size:11px;color:var(--t2);margin-bottom:10px">${escapeHtml(d.specialty)} · ${d.yearsExperience} yrs</div>
+      <div style="margin-bottom:12px">${badge(d.status)}</div>
+      <div style="display:flex;justify-content:center;gap:20px;font-size:11px">
+        <div><div style="font-weight:700;font-size:16px">${d.patientsCount}</div><div style="color:var(--t2)">Patients</div></div>
+        <div><div style="font-weight:700;font-size:16px;color:#f59e0b">${d.rating}★</div><div style="color:var(--t2)">Rating</div></div>
+      </div>
+    </div>`).join('') : `<div class="card"><div class="empty-state"><i class="ti ti-stethoscope"></i>No staff match your filters</div></div>`;
+
+  renderPagination(res);
+}
+
+function renderPagination(res) {
+  const start = (res.page - 1) * res.limit + 1;
+  const end = Math.min(res.page * res.limit, res.total);
+  document.getElementById('page-info').textContent = res.total ? `Showing ${start}-${end} of ${res.total.toLocaleString()}` : '';
+  const btns = [];
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page <= 1 ? 'disabled' : ''} onclick="goPage(${res.page - 1})"><i class="ti ti-chevron-left"></i></button>`);
+  paginationRange(res.page, res.pages).forEach(p => {
+    if (p === '...') btns.push(`<span style="padding:0 6px;line-height:30px;color:var(--t3)">…</span>`);
+    else btns.push(`<button class="btn btn-sm page-btn${p === res.page ? ' current' : ''}" onclick="goPage(${p})">${p}</button>`);
+  });
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page >= res.pages ? 'disabled' : ''} onclick="goPage(${res.page + 1})"><i class="ti ti-chevron-right"></i></button>`);
+  document.getElementById('page-btns').innerHTML = btns.join('');
+}
+function paginationRange(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const set = new Set([1, 2, total - 1, total, current - 1, current, current + 1]);
+  const arr = [...set].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = []; let prev = 0;
+  arr.forEach(p => { if (p - prev > 1) out.push('...'); out.push(p); prev = p; });
+  return out;
+}
+function goPage(p) { state.page = p; loadDoctors(); }
+
+document.getElementById('search-input').addEventListener('input', debounce(e => { state.search = e.target.value; state.page = 1; loadDoctors(); }, 350));
+document.getElementById('filter-spec').addEventListener('change', e => { state.specialty = e.target.value; state.page = 1; loadDoctors(); });
+document.getElementById('filter-status').addEventListener('change', e => { state.status = e.target.value; state.page = 1; loadDoctors(); });
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Add Doctor';
+  document.getElementById('d-id').value = '';
+  ['d-name','d-exp','d-email','d-phone'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('d-spec').value = 'Cardiology';
+  document.getElementById('d-status').value = 'available';
+  openModal('modal-doctor');
+}
+
+async function openEditModal(id) {
+  const d = await Api.get('doctors', id);
+  document.getElementById('modal-title').textContent = 'Edit Doctor';
+  document.getElementById('d-id').value = d.id;
+  document.getElementById('d-name').value = d.name || '';
+  document.getElementById('d-spec').value = d.specialty || 'Cardiology';
+  document.getElementById('d-exp').value = d.yearsExperience || '';
+  document.getElementById('d-email').value = d.email || '';
+  document.getElementById('d-phone').value = d.phone || '';
+  document.getElementById('d-status').value = d.status || 'available';
+  openModal('modal-doctor');
+}
+
+document.getElementById('d-submit').addEventListener('click', async () => {
+  const id = document.getElementById('d-id').value;
+  const name = document.getElementById('d-name').value.trim();
+  if (!name) return toast('Please enter the doctor name', 'ti-alert-triangle');
+  const payload = {
+    name,
+    specialty: document.getElementById('d-spec').value,
+    yearsExperience: Number(document.getElementById('d-exp').value) || 0,
+    email: document.getElementById('d-email').value,
+    phone: document.getElementById('d-phone').value,
+    status: document.getElementById('d-status').value,
+  };
+  if (id) { await Api.update('doctors', id, payload); toast('Doctor updated'); }
+  else {
+    payload.rating = '4.5';
+    payload.patientsCount = 0;
+    await Api.create('doctors', payload);
+    toast('Doctor added');
+  }
+  closeModal('modal-doctor');
+  loadDoctors();
+});
+
+async function deleteDoctor(id) {
+  if (!confirm('Remove this staff member?')) return;
+  await Api.remove('doctors', id);
+  toast('Staff member removed');
+  loadDoctors();
+}
+
+document.getElementById('export-btn').addEventListener('click', async () => {
+  const res = await Api.list('doctors', { limit: 500 });
+  const rows = res.data.map(d => [d.id, d.name, d.specialty, d.yearsExperience, d.status].join(','));
+  const csv = 'ID,Name,Specialty,YearsExperience,Status\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'doctors.csv';
+  a.click();
+});
+
+loadDoctors().catch(e => { console.error(e); toast('Failed to load doctors', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

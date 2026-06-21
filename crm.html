@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>CRM</h1><p>Patient relationships, follow-ups, and pipeline</p></div>
+      <button class="btn btn-primary" id="campaign-btn"><i class="ti ti-mail"></i> Send Campaign</button>
+    </div>
+    <div class="grid g4" style="margin-bottom:16px" id="crm-metrics">
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Patient Pipeline (by status)</div>
+      <div class="kanban" id="crm-kanban">
+        <div class="kan-col"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('crm');
+
+async function loadCrm() {
+  const res = await Api.list('patients', { limit: 500 });
+  const patients = res.data;
+
+  const critical = patients.filter(p => p.status === 'critical');
+  const inactive = patients.filter(p => p.status === 'inactive');
+
+  const sixtyDaysAgo = new Date();
+  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+  const active = patients.filter(p => p.status === 'active' && (!p.lastVisit || new Date(p.lastVisit) >= sixtyDaysAgo));
+  const needsFollowUp = patients.filter(p => p.status === 'active' && p.lastVisit && new Date(p.lastVisit) < sixtyDaysAgo);
+
+  document.getElementById('crm-metrics').innerHTML = `
+    <div class="metric"><div class="metric-icon icon-blue"><i class="ti ti-users"></i></div><div class="metric-label">Total Patients</div><div class="metric-value">${res.total.toLocaleString()}</div></div>
+    <div class="metric"><div class="metric-icon icon-green"><i class="ti ti-heart"></i></div><div class="metric-label">Active</div><div class="metric-value">${active.length}</div></div>
+    <div class="metric"><div class="metric-icon icon-red"><i class="ti ti-alert-triangle"></i></div><div class="metric-label">Critical / Needs Follow-up</div><div class="metric-value">${critical.length}</div></div>
+    <div class="metric"><div class="metric-icon icon-amber"><i class="ti ti-clock"></i></div><div class="metric-label">Inactive / Re-engage</div><div class="metric-value">${inactive.length}</div></div>`;
+
+  const columns = [
+    { title: 'New / Critical', data: critical, color: '#dc2626' },
+    { title: 'Active Care', data: active, color: '#059669' },
+    { title: 'Needs Follow-up (60+ days)', data: needsFollowUp, color: '#2563eb' },
+    { title: 'Inactive / Re-engage', data: inactive, color: '#d97706' },
+  ];
+
+  document.getElementById('crm-kanban').innerHTML = columns.map(col => `
+    <div class="kan-col">
+      <div class="kan-title"><span>${col.title}</span><span class="kan-count">${col.data.length}</span></div>
+      ${col.data.slice(0, 15).map(p => `
+        <div class="kan-card">
+          <div style="font-size:12px;font-weight:600;margin-bottom:3px">${escapeHtml(p.name)}</div>
+          <div style="font-size:11px;color:var(--t2);margin-bottom:7px">${escapeHtml(p.department)} · ${escapeHtml(p.diagnosis)}</div>
+          <span style="font-size:10px;background:var(--sur2);color:var(--t2);padding:2px 7px;border-radius:10px">${p.lastVisit || '—'}</span>
+        </div>`).join('') || `<div style="font-size:11px;color:var(--t3);text-align:center;padding:10px">No patients</div>`}
+    </div>`).join('');
+}
+
+document.getElementById('campaign-btn').addEventListener('click', () => toast('Campaign builder coming soon'));
+
+loadCrm().catch(e => { console.error(e); toast('Failed to load CRM data', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

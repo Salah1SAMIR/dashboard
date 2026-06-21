@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Billing & Finance — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div class="modal-overlay" id="modal-invoice">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">New Invoice</span>
+      <button class="modal-close" onclick="closeModal('modal-invoice')"><i class="ti ti-x"></i></button>
+    </div>
+    <input type="hidden" id="i-id">
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Patient Name</label><input class="form-input" id="i-patient" placeholder="Sarah Johnson"></div>
+      <div class="form-group"><label class="form-label">Doctor Name</label><input class="form-input" id="i-doctor" placeholder="Dr. Patel"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Service Description</label><input class="form-input" id="i-service" placeholder="Cardiac Consultation, ECG…"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Amount ($)</label><input class="form-input" id="i-amount" type="number" placeholder="350"></div>
+      <div class="form-group"><label class="form-label">Date</label><input class="form-input" id="i-date" type="date"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Payment Method</label><select class="form-input" id="i-method"><option>Insurance</option><option>Self-pay</option><option>Medicare</option></select></div>
+      <div class="form-group"><label class="form-label">Status</label><select class="form-input" id="i-status"><option value="pending">Pending</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="closeModal('modal-invoice')">Cancel</button>
+      <button class="btn btn-primary" id="i-submit"><i class="ti ti-file-invoice"></i> Save Invoice</button>
+    </div>
+  </div>
+</div>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Billing & Finance</h1><p>Invoices, payments, and financial overview</p></div>
+      <div class="btn-row">
+        <button class="btn" id="export-btn"><i class="ti ti-download"></i> Export Report</button>
+        <button class="btn btn-primary" onclick="openAddModal()"><i class="ti ti-file-invoice"></i> New Invoice</button>
+      </div>
+    </div>
+    <div class="grid g4" style="margin-bottom:16px" id="bill-metrics">
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+    </div>
+    <div class="grid" style="grid-template-columns:1fr 300px">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+          <div class="card-title" style="margin-bottom:0">Invoices</div>
+          <div style="display:flex;gap:6px">
+            <select class="filter" id="filter-status" style="height:30px;font-size:12px">
+              <option value="">All</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="overdue">Overdue</option>
+            </select>
+          </div>
+        </div>
+        <div class="search-row">
+          <div class="search-wrap"><i class="ti ti-search"></i><input type="text" class="search-input" id="search-input" placeholder="Search invoices…"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Invoice #</th><th>Patient</th><th>Service</th><th>Date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="billing-table"><tr><td colspan="7"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span style="font-size:12px;color:var(--t2)" id="page-info"></span>
+          <div class="page-btns" id="page-btns"></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="card-title">Revenue by Method</div>
+          <div id="payment-legend" style="display:flex;flex-direction:column;gap:9px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Quick Stats</div>
+          <div id="billing-stats" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('billing');
+
+let state = { page: 1, limit: 20, search: '', status: '' };
+
+async function loadBilling() {
+  const params = { page: state.page, limit: state.limit, sort: 'id:desc' };
+  if (state.search) params.search = state.search;
+  if (state.status) params.status = state.status;
+
+  const res = await Api.list('invoices', params);
+
+  document.getElementById('billing-table').innerHTML = res.data.length ? res.data.map(i => `
+    <tr>
+      <td><code style="font-size:11px;background:var(--sur2);padding:2px 7px;border-radius:5px;color:var(--t2)">${i.invoiceNumber || 'INV-'+i.id}</code></td>
+      <td style="font-weight:500">${escapeHtml(i.patientName)}</td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(i.service)}</td>
+      <td style="color:var(--t3);font-size:12px">${i.date}</td>
+      <td style="font-weight:700">${fmtMoney(i.amount)}</td>
+      <td>${badge(i.status)}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-sm btn-icon" title="Edit" onclick="openEditModal(${i.id})"><i class="ti ti-edit"></i></button>
+          <button class="btn btn-sm btn-icon" title="Delete" onclick="deleteInvoice(${i.id})"><i class="ti ti-trash"></i></button>
+        </div>
+      </td>
+    </tr>`).join('') : `<tr><td colspan="7"><div class="empty-state"><i class="ti ti-receipt"></i>No invoices match your filters</div></td></tr>`;
+
+  renderPagination(res);
+  loadStatsAndLegend();
+}
+
+async function loadStatsAndLegend() {
+  const all = await Api.list('invoices', { limit: 500 });
+  const items = all.data;
+  const total = items.reduce((s,i) => s+i.amount, 0);
+  const paid = items.filter(i=>i.status==='paid').reduce((s,i)=>s+i.amount,0);
+  const pending = items.filter(i=>i.status==='pending').reduce((s,i)=>s+i.amount,0);
+  const overdue = items.filter(i=>i.status==='overdue').reduce((s,i)=>s+i.amount,0);
+
+  document.getElementById('bill-metrics').innerHTML = `
+    <div class="metric"><div class="metric-icon icon-blue"><i class="ti ti-currency-dollar"></i></div><div class="metric-label">Total Revenue</div><div class="metric-value">${fmtMoney(total).replace('.00','')}</div></div>
+    <div class="metric"><div class="metric-icon icon-green"><i class="ti ti-check"></i></div><div class="metric-label">Collected</div><div class="metric-value">${fmtMoney(paid).replace('.00','')}</div></div>
+    <div class="metric"><div class="metric-icon icon-amber"><i class="ti ti-clock"></i></div><div class="metric-label">Outstanding</div><div class="metric-value">${fmtMoney(pending).replace('.00','')}</div></div>
+    <div class="metric"><div class="metric-icon icon-red"><i class="ti ti-alert-triangle"></i></div><div class="metric-label">Overdue</div><div class="metric-value">${fmtMoney(overdue).replace('.00','')}</div></div>`;
+
+  const methodTotals = {};
+  items.forEach(i => { methodTotals[i.paymentMethod] = (methodTotals[i.paymentMethod]||0) + i.amount; });
+  const sumAll = Object.values(methodTotals).reduce((a,b)=>a+b,0) || 1;
+  document.getElementById('payment-legend').innerHTML = Object.entries(methodTotals).map(([m,v]) => `
+    <div style="display:flex;align-items:center;gap:8px;font-size:12px">
+      <span style="width:10px;height:10px;border-radius:3px;background:${colorFor(m)};flex-shrink:0"></span>
+      <span style="flex:1;color:var(--t2)">${m}</span>
+      <span style="font-weight:600">${Math.round(v/sumAll*100)}%</span>
+    </div>`).join('');
+
+  const avgInvoice = items.length ? total/items.length : 0;
+  document.getElementById('billing-stats').innerHTML = [
+    {l:'Average invoice value', v: fmtMoney(avgInvoice)},
+    {l:'Total invoices', v: items.length.toLocaleString()},
+    {l:'Paid invoices', v: items.filter(i=>i.status==='paid').length.toLocaleString()},
+    {l:'Overdue invoices', v: items.filter(i=>i.status==='overdue').length.toLocaleString()},
+  ].map(s => `<div style="display:flex;justify-content:space-between;padding:9px;background:var(--sur2);border-radius:var(--rm);font-size:12px"><span style="color:var(--t2)">${s.l}</span><span style="font-weight:600">${s.v}</span></div>`).join('');
+}
+
+function renderPagination(res) {
+  const start = (res.page - 1) * res.limit + 1;
+  const end = Math.min(res.page * res.limit, res.total);
+  document.getElementById('page-info').textContent = res.total ? `Showing ${start}-${end} of ${res.total.toLocaleString()}` : '';
+  const btns = [];
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page <= 1 ? 'disabled' : ''} onclick="goPage(${res.page - 1})"><i class="ti ti-chevron-left"></i></button>`);
+  paginationRange(res.page, res.pages).forEach(p => {
+    if (p === '...') btns.push(`<span style="padding:0 6px;line-height:30px;color:var(--t3)">…</span>`);
+    else btns.push(`<button class="btn btn-sm page-btn${p === res.page ? ' current' : ''}" onclick="goPage(${p})">${p}</button>`);
+  });
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page >= res.pages ? 'disabled' : ''} onclick="goPage(${res.page + 1})"><i class="ti ti-chevron-right"></i></button>`);
+  document.getElementById('page-btns').innerHTML = btns.join('');
+}
+function paginationRange(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const set = new Set([1, 2, total - 1, total, current - 1, current, current + 1]);
+  const arr = [...set].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = []; let prev = 0;
+  arr.forEach(p => { if (p - prev > 1) out.push('...'); out.push(p); prev = p; });
+  return out;
+}
+function goPage(p) { state.page = p; loadBilling(); }
+
+document.getElementById('search-input').addEventListener('input', debounce(e => { state.search = e.target.value; state.page = 1; loadBilling(); }, 350));
+document.getElementById('filter-status').addEventListener('change', e => { state.status = e.target.value; state.page = 1; loadBilling(); });
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'New Invoice';
+  document.getElementById('i-id').value = '';
+  ['i-patient','i-doctor','i-service','i-amount'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('i-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('i-method').value = 'Insurance';
+  document.getElementById('i-status').value = 'pending';
+  openModal('modal-invoice');
+}
+
+async function openEditModal(id) {
+  const i = await Api.get('invoices', id);
+  document.getElementById('modal-title').textContent = 'Edit Invoice';
+  document.getElementById('i-id').value = i.id;
+  document.getElementById('i-patient').value = i.patientName || '';
+  document.getElementById('i-doctor').value = i.doctorName || '';
+  document.getElementById('i-service').value = i.service || '';
+  document.getElementById('i-amount').value = i.amount || '';
+  document.getElementById('i-date').value = i.date || '';
+  document.getElementById('i-method').value = i.paymentMethod || 'Insurance';
+  document.getElementById('i-status').value = i.status || 'pending';
+  openModal('modal-invoice');
+}
+
+document.getElementById('i-submit').addEventListener('click', async () => {
+  const id = document.getElementById('i-id').value;
+  const patientName = document.getElementById('i-patient').value.trim();
+  if (!patientName) return toast('Please enter the patient name', 'ti-alert-triangle');
+  const payload = {
+    patientName,
+    doctorName: document.getElementById('i-doctor').value,
+    service: document.getElementById('i-service').value,
+    amount: Number(document.getElementById('i-amount').value) || 0,
+    date: document.getElementById('i-date').value,
+    paymentMethod: document.getElementById('i-method').value,
+    status: document.getElementById('i-status').value,
+  };
+  if (id) { await Api.update('invoices', id, payload); toast('Invoice updated'); }
+  else {
+    payload.invoiceNumber = 'INV-' + Math.random().toString(36).slice(2,10).toUpperCase();
+    await Api.create('invoices', payload);
+    toast('Invoice created');
+  }
+  closeModal('modal-invoice');
+  loadBilling();
+});
+
+async function deleteInvoice(id) {
+  if (!confirm('Delete this invoice?')) return;
+  await Api.remove('invoices', id);
+  toast('Invoice deleted');
+  loadBilling();
+}
+
+document.getElementById('export-btn').addEventListener('click', async () => {
+  const res = await Api.list('invoices', { limit: 500 });
+  const rows = res.data.map(i => [i.id, i.invoiceNumber, i.patientName, i.amount, i.status].join(','));
+  const csv = 'ID,InvoiceNumber,Patient,Amount,Status\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'invoices.csv';
+  a.click();
+});
+
+loadBilling().catch(e => { console.error(e); toast('Failed to load billing data', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

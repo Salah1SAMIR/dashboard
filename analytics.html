@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analytics — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Analytics</h1><p>Business intelligence and performance insights</p></div>
+      <button class="btn" id="export-btn"><i class="ti ti-download"></i> Export Report</button>
+    </div>
+    <div class="grid g4" style="margin-bottom:16px" id="metrics">
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+    </div>
+    <div class="grid g3" style="margin-bottom:16px">
+      <div class="card span2">
+        <div class="card-title">Patients by Department</div>
+        <div id="dept-bars"><div class="spinner"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Revenue by Method</div>
+        <div id="method-legend"><div class="spinner"></div></div>
+      </div>
+    </div>
+    <div class="grid g3">
+      <div class="card">
+        <div class="card-title">Top Diagnoses</div>
+        <div id="top-dx"><div class="spinner"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Appointment Outcomes</div>
+        <div id="outcomes"><div class="spinner"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Inventory Health</div>
+        <div id="inv-health"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('analytics');
+
+async function loadAnalytics() {
+  const [stats, patientsRes, invoicesRes, aptsRes, invRes] = await Promise.all([
+    Api.stats(),
+    Api.list('patients', { limit: 500 }),
+    Api.list('invoices', { limit: 500 }),
+    Api.list('appointments', { limit: 500 }),
+    Api.list('inventory', { limit: 500 }),
+  ]);
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="metric-icon icon-blue"><i class="ti ti-users"></i></div><div class="metric-label">Total Patients</div><div class="metric-value">${stats.totals.patients.toLocaleString()}</div></div>
+    <div class="metric"><div class="metric-icon icon-green"><i class="ti ti-stethoscope"></i></div><div class="metric-label">Total Doctors</div><div class="metric-value">${stats.totals.doctors.toLocaleString()}</div></div>
+    <div class="metric"><div class="metric-icon icon-amber"><i class="ti ti-currency-dollar"></i></div><div class="metric-label">Total Revenue</div><div class="metric-value">${fmtMoney(stats.revenue.total).replace('.00','')}</div></div>
+    <div class="metric"><div class="metric-icon icon-purple"><i class="ti ti-building-hospital"></i></div><div class="metric-label">Active Clinics</div><div class="metric-value">${stats.totals.clinics.toLocaleString()}</div></div>`;
+
+  const deptEntries = Object.entries(stats.deptLoad).sort((a,b)=>b[1]-a[1]);
+  const maxVal = Math.max(...deptEntries.map(e=>e[1]),1);
+  document.getElementById('dept-bars').innerHTML = deptEntries.map(([d,c]) => `
+    <div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="font-weight:500">${escapeHtml(d)}</span><span style="color:var(--t2)">${c} patients</span></div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${Math.round(c/maxVal*100)}%;background:${colorFor(d)}"></div></div>
+    </div>`).join('');
+
+  const methodTotals = {};
+  invoicesRes.data.forEach(i => methodTotals[i.paymentMethod] = (methodTotals[i.paymentMethod]||0)+i.amount);
+  const sumAll = Object.values(methodTotals).reduce((a,b)=>a+b,0)||1;
+  document.getElementById('method-legend').innerHTML = Object.entries(methodTotals).map(([m,v])=>`
+    <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:9px">
+      <span style="width:10px;height:10px;border-radius:3px;background:${colorFor(m)};flex-shrink:0"></span>
+      <span style="flex:1;color:var(--t2)">${m}</span><span style="font-weight:600">${Math.round(v/sumAll*100)}%</span>
+    </div>`).join('');
+
+  const dxCounts = {};
+  patientsRes.data.forEach(p => dxCounts[p.diagnosis] = (dxCounts[p.diagnosis]||0)+1);
+  const topDx = Object.entries(dxCounts).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxDx = Math.max(...topDx.map(e=>e[1]),1);
+  document.getElementById('top-dx').innerHTML = topDx.map(([dx,c])=>`
+    <div style="margin-bottom:13px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="font-weight:500">${escapeHtml(dx)}</span><span style="color:var(--t2)">${c} cases</span></div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${Math.round(c/maxDx*100)}%;background:var(--p)"></div></div>
+    </div>`).join('');
+
+  const outcomeCounts = {};
+  aptsRes.data.forEach(a => outcomeCounts[a.status] = (outcomeCounts[a.status]||0)+1);
+  const totalApt = aptsRes.data.length || 1;
+  document.getElementById('outcomes').innerHTML = Object.entries(outcomeCounts).map(([s,c])=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--b);font-size:12px">
+      <span>${badge(s)}</span><span style="font-weight:600">${Math.round(c/totalApt*100)}%</span>
+    </div>`).join('');
+
+  const inStock = invRes.data.filter(i=>i.status==='in-stock').length;
+  const low = invRes.data.filter(i=>i.status==='low-stock').length;
+  const out = invRes.data.filter(i=>i.status==='out-of-stock').length;
+  document.getElementById('inv-health').innerHTML = `
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--b);font-size:12px"><span style="color:var(--t2)">In stock</span><span style="font-weight:600;color:var(--g)">${inStock}</span></div>
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--b);font-size:12px"><span style="color:var(--t2)">Low stock</span><span style="font-weight:600;color:var(--w)">${low}</span></div>
+    <div style="display:flex;justify-content:space-between;padding:9px 0;font-size:12px"><span style="color:var(--t2)">Out of stock</span><span style="font-weight:600;color:var(--r)">${out}</span></div>`;
+}
+
+document.getElementById('export-btn').addEventListener('click', () => toast('Report export coming soon'));
+
+loadAnalytics().catch(e => { console.error(e); toast('Failed to load analytics', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Appointments — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div class="modal-overlay" id="modal-apt">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Schedule Appointment</span>
+      <button class="modal-close" onclick="closeModal('modal-apt')"><i class="ti ti-x"></i></button>
+    </div>
+    <input type="hidden" id="a-id">
+    <div class="form-group"><label class="form-label">Patient Name</label><input class="form-input" id="a-patient" placeholder="Sarah Johnson"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Doctor Name</label><input class="form-input" id="a-doctor" placeholder="Dr. Aisha Patel"></div>
+      <div class="form-group"><label class="form-label">Department</label><select class="form-input" id="a-dept"><option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option><option>Dermatology</option><option>Oncology</option><option>ENT</option><option>Endocrinology</option><option>Psychiatry</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Date</label><input class="form-input" id="a-date" type="date"></div>
+      <div class="form-group"><label class="form-label">Time</label><input class="form-input" id="a-time" type="time" value="09:00"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Type</label><select class="form-input" id="a-type"><option>Consultation</option><option>Follow-up</option><option>Procedure</option><option>Emergency</option><option>Check-up</option></select></div>
+      <div class="form-group"><label class="form-label">Status</label><select class="form-input" id="a-status"><option value="scheduled">Scheduled</option><option value="confirmed">Confirmed</option><option value="in-progress">In Progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no-show">No-show</option></select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Notes</label><textarea class="form-input" id="a-notes" placeholder="Reason for visit or special requirements…"></textarea></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="closeModal('modal-apt')">Cancel</button>
+      <button class="btn btn-primary" id="a-submit"><i class="ti ti-calendar-plus"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Appointments</h1><p id="apt-count">Loading appointments…</p></div>
+      <div class="btn-row">
+        <button class="btn" id="export-btn"><i class="ti ti-download"></i> Export</button>
+        <button class="btn btn-primary" onclick="openAddModal()"><i class="ti ti-calendar-plus"></i> New Appointment</button>
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns:1fr 280px">
+      <div class="card">
+        <div class="search-row">
+          <div class="search-wrap"><i class="ti ti-search"></i><input type="text" class="search-input" id="search-input" placeholder="Search appointments…"></div>
+          <select class="filter" id="filter-dept">
+            <option value="">All Departments</option>
+            <option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option><option>Dermatology</option><option>Oncology</option><option>ENT</option><option>Endocrinology</option><option>Psychiatry</option>
+          </select>
+          <select class="filter" id="filter-status">
+            <option value="">All Status</option>
+            <option value="confirmed">Confirmed</option><option value="scheduled">Scheduled</option><option value="in-progress">In Progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no-show">No-show</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Patient</th><th>Doctor</th><th>Date & Time</th><th>Type</th><th>Department</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="apts-table"><tr><td colspan="7"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span style="font-size:12px;color:var(--t2)" id="page-info"></span>
+          <div class="page-btns" id="page-btns"></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="card-title">Today at a Glance</div>
+          <div id="today-glance"><div class="spinner"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Up Next Today</div>
+          <div id="apt-upcoming"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('appointments');
+
+let state = { page: 1, limit: 20, search: '', department: '', status: '' };
+
+async function loadAppointments() {
+  const params = { page: state.page, limit: state.limit, sort: 'id:desc' };
+  if (state.search) params.search = state.search;
+  if (state.department) params.department = state.department;
+  if (state.status) params.status = state.status;
+
+  const res = await Api.list('appointments', params);
+  document.getElementById('apt-count').textContent = `${res.total.toLocaleString()} total appointments in the system`;
+
+  document.getElementById('apts-table').innerHTML = res.data.length ? res.data.map(a => `
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:9px">${av(a.patientName, colorFor(a.patientName))}<span style="font-weight:500">${escapeHtml(a.patientName)}</span></div></td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(a.doctorName)}</td>
+      <td><span style="font-weight:600">${a.time}</span><span style="font-size:11px;color:var(--t3);margin-left:6px">${a.date}</span></td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(a.type)}</td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(a.department)}</td>
+      <td>${badge(a.status)}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-sm btn-icon" title="Edit" onclick="openEditModal(${a.id})"><i class="ti ti-edit"></i></button>
+          <button class="btn btn-sm btn-icon" title="Delete" onclick="deleteApt(${a.id})"><i class="ti ti-trash"></i></button>
+        </div>
+      </td>
+    </tr>`).join('') : `<tr><td colspan="7"><div class="empty-state"><i class="ti ti-calendar-off"></i>No appointments match your filters</div></td></tr>`;
+
+  renderPagination(res);
+  loadSidebarWidgets();
+}
+
+async function loadSidebarWidgets() {
+  const today = new Date().toISOString().slice(0, 10);
+  const res = await Api.list('appointments', { limit: 500 });
+  const all = res.data;
+  const todayApts = all.filter(a => a.date === today);
+  const counts = { scheduled: 0, completed: 0, cancelled: 0, 'no-show': 0 };
+  todayApts.forEach(a => {
+    if (a.status === 'completed') counts.completed++;
+    else if (a.status === 'cancelled') counts.cancelled++;
+    else if (a.status === 'no-show') counts['no-show']++;
+    else counts.scheduled++;
+  });
+  document.getElementById('today-glance').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:7px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">Scheduled</span><span style="font-size:22px;font-weight:700;color:var(--p)">${counts.scheduled}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">Completed</span><span style="font-size:22px;font-weight:700;color:var(--g)">${counts.completed}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">Cancelled</span><span style="font-size:22px;font-weight:700;color:var(--r)">${counts.cancelled}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">No-show</span><span style="font-size:22px;font-weight:700;color:var(--w)">${counts['no-show']}</span></div>
+    </div>`;
+
+  const upcoming = todayApts.filter(a => !['cancelled','completed','no-show'].includes(a.status)).sort((a,b) => a.time.localeCompare(b.time)).slice(0, 5);
+  document.getElementById('apt-upcoming').innerHTML = upcoming.length ? upcoming.map(a => `
+    <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--b)">
+      <div style="font-size:16px;font-weight:700;color:var(--p);min-width:60px">${a.time}</div>
+      <div>
+        <div style="font-size:12px;font-weight:600">${escapeHtml(a.patientName)}</div>
+        <div style="font-size:11px;color:var(--t2)">${escapeHtml(a.doctorName)} · ${escapeHtml(a.type)}</div>
+      </div>
+    </div>`).join('') : `<div class="empty-state" style="padding:14px"><i class="ti ti-calendar-off" style="font-size:24px"></i>No more appointments today</div>`;
+}
+
+function renderPagination(res) {
+  const start = (res.page - 1) * res.limit + 1;
+  const end = Math.min(res.page * res.limit, res.total);
+  document.getElementById('page-info').textContent = res.total ? `Showing ${start}-${end} of ${res.total.toLocaleString()}` : '';
+  const btns = [];
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page <= 1 ? 'disabled' : ''} onclick="goPage(${res.page - 1})"><i class="ti ti-chevron-left"></i></button>`);
+  paginationRange(res.page, res.pages).forEach(p => {
+    if (p === '...') btns.push(`<span style="padding:0 6px;line-height:30px;color:var(--t3)">…</span>`);
+    else btns.push(`<button class="btn btn-sm page-btn${p === res.page ? ' current' : ''}" onclick="goPage(${p})">${p}</button>`);
+  });
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page >= res.pages ? 'disabled' : ''} onclick="goPage(${res.page + 1})"><i class="ti ti-chevron-right"></i></button>`);
+  document.getElementById('page-btns').innerHTML = btns.join('');
+}
+function paginationRange(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const set = new Set([1, 2, total - 1, total, current - 1, current, current + 1]);
+  const arr = [...set].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = []; let prev = 0;
+  arr.forEach(p => { if (p - prev > 1) out.push('...'); out.push(p); prev = p; });
+  return out;
+}
+function goPage(p) { state.page = p; loadAppointments(); }
+
+document.getElementById('search-input').addEventListener('input', debounce(e => { state.search = e.target.value; state.page = 1; loadAppointments(); }, 350));
+document.getElementById('filter-dept').addEventListener('change', e => { state.department = e.target.value; state.page = 1; loadAppointments(); });
+document.getElementById('filter-status').addEventListener('change', e => { state.status = e.target.value; state.page = 1; loadAppointments(); });
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Schedule Appointment';
+  document.getElementById('a-id').value = '';
+  ['a-patient','a-doctor','a-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('a-dept').value = 'Cardiology';
+  document.getElementById('a-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('a-time').value = '09:00';
+  document.getElementById('a-type').value = 'Consultation';
+  document.getElementById('a-status').value = 'scheduled';
+  openModal('modal-apt');
+}
+
+async function openEditModal(id) {
+  const a = await Api.get('appointments', id);
+  document.getElementById('modal-title').textContent = 'Edit Appointment';
+  document.getElementById('a-id').value = a.id;
+  document.getElementById('a-patient').value = a.patientName || '';
+  document.getElementById('a-doctor').value = a.doctorName || '';
+  document.getElementById('a-dept').value = a.department || 'Cardiology';
+  document.getElementById('a-date').value = a.date || '';
+  document.getElementById('a-time').value = a.time || '09:00';
+  document.getElementById('a-type').value = a.type || 'Consultation';
+  document.getElementById('a-status').value = a.status || 'scheduled';
+  document.getElementById('a-notes').value = a.notes || '';
+  openModal('modal-apt');
+}
+
+document.getElementById('a-submit').addEventListener('click', async () => {
+  const id = document.getElementById('a-id').value;
+  const patientName = document.getElementById('a-patient').value.trim();
+  const doctorName = document.getElementById('a-doctor').value.trim();
+  if (!patientName || !doctorName) return toast('Please enter patient and doctor names', 'ti-alert-triangle');
+  const payload = {
+    patientName, doctorName,
+    department: document.getElementById('a-dept').value,
+    date: document.getElementById('a-date').value,
+    time: document.getElementById('a-time').value,
+    type: document.getElementById('a-type').value,
+    status: document.getElementById('a-status').value,
+    notes: document.getElementById('a-notes').value,
+  };
+  if (id) { await Api.update('appointments', id, payload); toast('Appointment updated'); }
+  else { await Api.create('appointments', payload); toast('Appointment scheduled'); }
+  closeModal('modal-apt');
+  loadAppointments();
+});
+
+async function deleteApt(id) {
+  if (!confirm('Delete this appointment?')) return;
+  await Api.remove('appointments', id);
+  toast('Appointment deleted');
+  loadAppointments();
+}
+
+document.getElementById('export-btn').addEventListener('click', async () => {
+  const res = await Api.list('appointments', { limit: 500 });
+  const rows = res.data.map(a => [a.id, a.patientName, a.doctorName, a.date, a.time, a.type, a.status].join(','));
+  const csv = 'ID,Patient,Doctor,Date,Time,Type,Status\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'appointments.csv';
+  link.click();
+});
+
+loadAppointments().catch(e => { console.error(e); toast('Failed to load appointments', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

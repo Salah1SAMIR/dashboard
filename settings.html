@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Settings</h1><p>Clinic configuration and preferences</p></div>
+      <button class="btn btn-primary" id="save-btn"><i class="ti ti-device-floppy"></i> Save Changes</button>
+    </div>
+    <div class="grid g3">
+      <div class="card span2">
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab(this,'set-clinic')">Clinic Info</div>
+          <div class="tab" onclick="switchTab(this,'set-users')">Users & Roles</div>
+          <div class="tab" onclick="switchTab(this,'set-data')">Data</div>
+        </div>
+        <div id="set-clinic">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Clinic Name</label><input class="form-input" value="MedSync Network HQ"></div>
+            <div class="form-group"><label class="form-label">License Number</label><input class="form-input" value="MED-EG-2019-00421"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Address</label><input class="form-input" value="15 Tahrir Square, Cairo, Egypt"></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Phone</label><input class="form-input" value="+20 2 2345 6789"></div>
+            <div class="form-group"><label class="form-label">Email</label><input class="form-input" value="admin@medsync.app"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Working Hours</label><input class="form-input" value="08:00 – 20:00"></div>
+            <div class="form-group"><label class="form-label">Timezone</label><select class="form-input"><option>Africa/Cairo (GMT+2)</option><option>UTC</option></select></div>
+          </div>
+        </div>
+        <div id="set-users" style="display:none">
+          <div class="table-wrap"><table><thead><tr><th>User</th><th>Role</th><th>Department</th><th>Status</th></tr></thead><tbody id="settings-users"><tr><td colspan="4"><div class="spinner"></div></td></tr></tbody></table></div>
+        </div>
+        <div id="set-data" style="display:none">
+          <p style="color:var(--t2);margin-bottom:14px">Manage the demo dataset. Re-seeding will replace all current records with a fresh batch of 300–500 generated entries per section.</p>
+          <button class="btn btn-danger" id="reseed-btn"><i class="ti ti-refresh"></i> Re-seed Demo Data</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="card-title">System Info</div>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:12px" id="sys-info">
+            <div class="spinner"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('settings');
+
+function switchTab(el, targetId) {
+  const tabs = el.closest('.tabs');
+  tabs.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ['set-clinic', 'set-users', 'set-data'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
+  document.getElementById(targetId).style.display = 'block';
+}
+
+async function loadSettings() {
+  const stats = await Api.stats();
+  document.getElementById('sys-info').innerHTML = `
+    <div style="display:flex;justify-content:space-between"><span style="color:var(--t2)">Patients</span><span style="font-weight:500">${stats.totals.patients.toLocaleString()}</span></div>
+    <div style="display:flex;justify-content:space-between"><span style="color:var(--t2)">Doctors</span><span style="font-weight:500">${stats.totals.doctors.toLocaleString()}</span></div>
+    <div style="display:flex;justify-content:space-between"><span style="color:var(--t2)">Clinics</span><span style="font-weight:500">${stats.totals.clinics.toLocaleString()}</span></div>
+    <div style="display:flex;justify-content:space-between"><span style="color:var(--t2)">Appointments</span><span style="font-weight:500">${stats.totals.appointments.toLocaleString()}</span></div>
+    <div style="display:flex;justify-content:space-between"><span style="color:var(--t2)">Invoices</span><span style="font-weight:500">${stats.totals.invoices.toLocaleString()}</span></div>
+    <div style="display:flex;justify-content:space-between"><span style="color:var(--t2)">Inventory items</span><span style="font-weight:500">${stats.totals.inventory.toLocaleString()}</span></div>`;
+
+  const usersRes = await Api.list('doctors', { limit: 5 });
+  document.getElementById('settings-users').innerHTML = usersRes.data.map(u => `
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:9px">${av(u.name)}<span style="font-weight:500">${escapeHtml(u.name)}</span></div></td>
+      <td><span style="font-size:12px;color:var(--t2)">Doctor</span></td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(u.specialty)}</td>
+      <td>${badge('active')}</td>
+    </tr>`).join('');
+}
+
+document.getElementById('save-btn').addEventListener('click', () => toast('Settings saved'));
+
+document.getElementById('reseed-btn').addEventListener('click', async () => {
+  if (!confirm('This will replace all current data with a fresh demo dataset. Continue?')) return;
+  toast('Re-seeding data, please wait…', 'ti-refresh');
+  await fetch('/api/_reseed', { method: 'POST' });
+  setTimeout(() => { toast('Data re-seeded'); loadSettings(); }, 1200);
+});
+
+loadSettings().catch(e => { console.error(e); toast('Failed to load settings', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

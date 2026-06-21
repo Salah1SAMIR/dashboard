@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reports — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div class="modal-overlay" id="modal-preview">
+  <div class="modal" style="width:680px">
+    <div class="modal-header">
+      <span class="modal-title" id="preview-title">Report Preview</span>
+      <button class="modal-close" onclick="closeModal('modal-preview')"><i class="ti ti-x"></i></button>
+    </div>
+    <p id="preview-subtitle" style="font-size:12px;color:var(--t2);margin-bottom:14px"></p>
+    <div class="table-wrap"><table id="preview-table"></table></div>
+  </div>
+</div>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Reports</h1><p>Generate and download detailed reports</p></div>
+    </div>
+    <div class="grid g3" id="reports-list"></div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('reports');
+
+const REPORTS_LIST = [
+  {title:'Patients Report', desc:'Full patient roster as CSV', icon:'ti-users', color:'#2563eb', collection:'patients'},
+  {title:'Doctors Report', desc:'Full staff directory as CSV', icon:'ti-stethoscope', color:'#059669', collection:'doctors'},
+  {title:'Clinics Report', desc:'Clinic network overview as CSV', icon:'ti-building-hospital', color:'#7c3aed', collection:'clinics'},
+  {title:'Appointments Report', desc:'All scheduled appointments as CSV', icon:'ti-calendar', color:'#d97706', collection:'appointments'},
+  {title:'Billing Report', desc:'All invoices and payment status as CSV', icon:'ti-file-invoice', color:'#dc2626', collection:'invoices'},
+  {title:'Inventory Report', desc:'Stock levels and reorder alerts as CSV', icon:'ti-package', color:'#0891b2', collection:'inventory'},
+  {title:'Medical Records Report', desc:'All clinical documents as CSV', icon:'ti-file-text', color:'#ec4899', collection:'records'},
+];
+
+document.getElementById('reports-list').innerHTML = REPORTS_LIST.map((r, idx) => `
+  <div class="card">
+    <div style="width:44px;height:44px;border-radius:var(--rl);background:${r.color}18;display:flex;align-items:center;justify-content:center;font-size:22px;color:${r.color};margin-bottom:14px">
+      <i class="ti ${r.icon}"></i>
+    </div>
+    <div style="font-size:14px;font-weight:600;color:var(--t);margin-bottom:6px">${r.title}</div>
+    <div style="font-size:12px;color:var(--t2);line-height:1.6;margin-bottom:16px">${r.desc}</div>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-sm" onclick="previewReport(${idx})"><i class="ti ti-eye"></i> Preview</button>
+      <button class="btn btn-sm" onclick="exportReport(${idx})"><i class="ti ti-download"></i> Export</button>
+    </div>
+  </div>`).join('');
+
+async function previewReport(idx) {
+  const r = REPORTS_LIST[idx];
+  const res = await Api.list(r.collection, { limit: 5, sort: 'id:desc' });
+  if (!res.data.length) return toast('No data available to preview');
+
+  document.getElementById('preview-title').textContent = r.title;
+  document.getElementById('preview-subtitle').textContent = `Showing 5 of ${res.total.toLocaleString()} total records`;
+
+  const keys = Object.keys(res.data[0]).filter(k => typeof res.data[0][k] !== 'object').slice(0, 6);
+  const head = `<thead><tr>${keys.map(k => `<th>${k}</th>`).join('')}</tr></thead>`;
+  const body = `<tbody>${res.data.map(row => `<tr>${keys.map(k => `<td>${escapeHtml(row[k] ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  document.getElementById('preview-table').innerHTML = head + body;
+
+  openModal('modal-preview');
+}
+
+async function exportReport(idx) {
+  const r = REPORTS_LIST[idx];
+  const res = await Api.list(r.collection, { limit: 500 });
+  if (!res.data.length) return toast('No data to export');
+  const keys = Object.keys(res.data[0]).filter(k => typeof res.data[0][k] !== 'object');
+  const rows = res.data.map(item => keys.map(k => JSON.stringify(item[k] ?? '')).join(','));
+  const csv = keys.join(',') + '\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = r.collection + '.csv';
+  a.click();
+  toast(r.title + ' exported');
+}
+</script>
+</body>
+</html>

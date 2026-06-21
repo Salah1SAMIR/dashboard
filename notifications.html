@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notifications — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Notifications</h1><p id="notif-subtitle">Loading…</p></div>
+      <div class="btn-row">
+        <button class="btn" id="mark-all-btn"><i class="ti ti-checks"></i> Mark all read</button>
+      </div>
+    </div>
+    <div class="card"><div id="notif-list"><div class="spinner"></div></div></div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('notifications');
+
+async function loadNotifications() {
+  const res = await Api.list('notifications', { sort: 'id:desc', limit: 100 });
+  const unread = res.data.filter(n => n.unread).length;
+  document.getElementById('notif-subtitle').textContent = `${unread} unread of ${res.total} alerts`;
+
+  document.getElementById('notif-list').innerHTML = res.data.length ? res.data.map(n => `
+    <div class="notif-item${n.unread ? ' unread' : ''}" onclick="markRead(${n.id})">
+      <div style="width:38px;height:38px;border-radius:50%;background:${n.bg};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <i class="ti ${n.icon}" style="color:${n.color};font-size:18px"></i>
+      </div>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:600;color:var(--t)">${escapeHtml(n.title)}</div>
+        <div style="font-size:12px;color:var(--t2);margin-top:2px;line-height:1.5">${escapeHtml(n.message)}</div>
+        <div style="font-size:11px;color:var(--t3);margin-top:5px">${n.time}</div>
+      </div>
+      ${n.unread ? '<div class="notif-dot" style="margin-top:6px"></div>' : ''}
+    </div>`).join('') : `<div class="empty-state"><i class="ti ti-bell-off"></i>No notifications yet</div>`;
+}
+
+async function markRead(id) {
+  await Api.update('notifications', id, { unread: false });
+  loadNotifications();
+}
+
+document.getElementById('mark-all-btn').addEventListener('click', async () => {
+  const res = await Api.list('notifications', { limit: 500 });
+  await Promise.all(res.data.filter(n => n.unread).map(n => Api.update('notifications', n.id, { unread: false })));
+  toast('All notifications marked as read');
+  loadNotifications();
+});
+
+loadNotifications().catch(e => { console.error(e); toast('Failed to load notifications', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

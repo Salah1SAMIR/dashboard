@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Patients — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div class="modal-overlay" id="modal-patient">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add New Patient</span>
+      <button class="modal-close" onclick="closeModal('modal-patient')"><i class="ti ti-x"></i></button>
+    </div>
+    <input type="hidden" id="p-id">
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Full Name</label><input class="form-input" id="p-name" placeholder="Sarah Johnson"></div>
+      <div class="form-group"><label class="form-label">Age</label><input class="form-input" id="p-age" type="number" placeholder="34"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Gender</label><select class="form-input" id="p-gender"><option value="F">Female</option><option value="M">Male</option></select></div>
+      <div class="form-group"><label class="form-label">Blood Type</label><select class="form-input" id="p-blood"><option>O+</option><option>A+</option><option>B+</option><option>AB+</option><option>O-</option><option>A-</option><option>B-</option><option>AB-</option></select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Email Address</label><input class="form-input" id="p-email" type="email" placeholder="patient@email.com"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="p-phone" placeholder="+20 100 000 0000"></div>
+      <div class="form-group"><label class="form-label">Department</label><select class="form-input" id="p-dept"><option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option><option>Dermatology</option><option>Oncology</option><option>ENT</option><option>Endocrinology</option><option>Psychiatry</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Diagnosis</label><input class="form-input" id="p-dx" placeholder="Hypertension"></div>
+      <div class="form-group"><label class="form-label">Status</label><select class="form-input" id="p-status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="critical">Critical</option></select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Address</label><input class="form-input" id="p-address" placeholder="123 Main St, Cairo"></div>
+    <div class="form-group"><label class="form-label">Medical Notes</label><textarea class="form-input" id="p-notes" placeholder="Any known allergies or conditions…"></textarea></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="closeModal('modal-patient')">Cancel</button>
+      <button class="btn btn-primary" id="p-submit"><i class="ti ti-user-plus"></i> Save Patient</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-view">
+  <div class="modal" id="view-content"></div>
+</div>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Patients</h1><p id="patient-count">Loading patient records…</p></div>
+      <div class="btn-row">
+        <button class="btn" id="export-btn"><i class="ti ti-download"></i> Export CSV</button>
+        <button class="btn btn-primary" onclick="openAddModal()"><i class="ti ti-user-plus"></i> Add Patient</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="search-row">
+        <div class="search-wrap"><i class="ti ti-search"></i><input type="text" class="search-input" id="search-input" placeholder="Search by name, ID, diagnosis…"></div>
+        <select class="filter" id="filter-dept">
+          <option value="">All Departments</option>
+          <option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option><option>Dermatology</option><option>Oncology</option><option>ENT</option><option>Endocrinology</option><option>Psychiatry</option>
+        </select>
+        <select class="filter" id="filter-status">
+          <option value="">All Status</option>
+          <option value="active">Active</option><option value="inactive">Inactive</option><option value="critical">Critical</option>
+        </select>
+        <select class="filter" id="sort-select">
+          <option value="id:desc">Sort: Recent</option>
+          <option value="name:asc">Sort: Name A-Z</option>
+          <option value="age:desc">Sort: Age</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Patient</th><th>ID</th><th>Age / Sex</th><th>Department</th><th>Diagnosis</th><th>Last Visit</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="patients-table"><tr><td colspan="8"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span style="font-size:12px;color:var(--t2)" id="page-info"></span>
+        <div class="page-btns" id="page-btns"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('patients');
+
+let state = { page: 1, limit: 20, search: '', department: '', status: '', sort: 'id:desc' };
+
+async function loadPatients() {
+  const params = { page: state.page, limit: state.limit, sort: state.sort };
+  if (state.search) params.search = state.search;
+  if (state.department) params.department = state.department;
+  if (state.status) params.status = state.status;
+
+  const res = await Api.list('patients', params);
+  document.getElementById('patient-count').textContent = `${res.total.toLocaleString()} total records in the system`;
+
+  document.getElementById('patients-table').innerHTML = res.data.length ? res.data.map(p => `
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:10px">${av(p.name, colorFor(p.name), 32)}<div><div style="font-weight:500">${escapeHtml(p.name)}</div></div></div></td>
+      <td><code style="font-size:11px;background:var(--sur2);padding:2px 7px;border-radius:5px;color:var(--t2)">PT-${String(p.id).padStart(4,'0')}</code></td>
+      <td style="color:var(--t2)">${p.age}y / ${p.gender}</td>
+      <td style="color:var(--t2)">${escapeHtml(p.department)}</td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(p.diagnosis)}</td>
+      <td style="color:var(--t3);font-size:12px">${p.lastVisit || '—'}</td>
+      <td>${badge(p.status)}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-sm btn-icon" title="View profile" onclick="viewPatient(${p.id})"><i class="ti ti-eye"></i></button>
+          <button class="btn btn-sm btn-icon" title="Edit" onclick="openEditModal(${p.id})"><i class="ti ti-edit"></i></button>
+          <button class="btn btn-sm btn-icon" title="Delete" onclick="deletePatient(${p.id})"><i class="ti ti-trash"></i></button>
+        </div>
+      </td>
+    </tr>`).join('') : `<tr><td colspan="8"><div class="empty-state"><i class="ti ti-users"></i>No patients match your filters</div></td></tr>`;
+
+  renderPagination(res);
+}
+
+function renderPagination(res) {
+  const start = (res.page - 1) * res.limit + 1;
+  const end = Math.min(res.page * res.limit, res.total);
+  document.getElementById('page-info').textContent = res.total ? `Showing ${start}-${end} of ${res.total.toLocaleString()} patients` : '';
+
+  const btns = [];
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page <= 1 ? 'disabled' : ''} onclick="goPage(${res.page - 1})"><i class="ti ti-chevron-left"></i></button>`);
+  const pages = paginationRange(res.page, res.pages);
+  pages.forEach(p => {
+    if (p === '...') btns.push(`<span style="padding:0 6px;line-height:30px;color:var(--t3)">…</span>`);
+    else btns.push(`<button class="btn btn-sm page-btn${p === res.page ? ' current' : ''}" onclick="goPage(${p})">${p}</button>`);
+  });
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page >= res.pages ? 'disabled' : ''} onclick="goPage(${res.page + 1})"><i class="ti ti-chevron-right"></i></button>`);
+  document.getElementById('page-btns').innerHTML = btns.join('');
+}
+
+function paginationRange(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const set = new Set([1, 2, total - 1, total, current - 1, current, current + 1]);
+  const arr = [...set].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  let prev = 0;
+  arr.forEach(p => { if (p - prev > 1) out.push('...'); out.push(p); prev = p; });
+  return out;
+}
+
+function goPage(p) { state.page = p; loadPatients(); }
+
+document.getElementById('search-input').addEventListener('input', debounce(e => {
+  state.search = e.target.value; state.page = 1; loadPatients();
+}, 350));
+document.getElementById('filter-dept').addEventListener('change', e => { state.department = e.target.value; state.page = 1; loadPatients(); });
+document.getElementById('filter-status').addEventListener('change', e => { state.status = e.target.value; state.page = 1; loadPatients(); });
+document.getElementById('sort-select').addEventListener('change', e => { state.sort = e.target.value; loadPatients(); });
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Add New Patient';
+  document.getElementById('p-id').value = '';
+  ['p-name','p-age','p-email','p-phone','p-dx','p-address','p-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('p-gender').value = 'F';
+  document.getElementById('p-blood').value = 'O+';
+  document.getElementById('p-dept').value = 'Cardiology';
+  document.getElementById('p-status').value = 'active';
+  openModal('modal-patient');
+}
+
+async function openEditModal(id) {
+  const p = await Api.get('patients', id);
+  document.getElementById('modal-title').textContent = 'Edit Patient';
+  document.getElementById('p-id').value = p.id;
+  document.getElementById('p-name').value = p.name || '';
+  document.getElementById('p-age').value = p.age || '';
+  document.getElementById('p-gender').value = p.gender || 'F';
+  document.getElementById('p-blood').value = p.bloodType || 'O+';
+  document.getElementById('p-email').value = p.email || '';
+  document.getElementById('p-phone').value = p.phone || '';
+  document.getElementById('p-dept').value = p.department || 'Cardiology';
+  document.getElementById('p-dx').value = p.diagnosis || '';
+  document.getElementById('p-status').value = p.status || 'active';
+  document.getElementById('p-address').value = p.address || '';
+  document.getElementById('p-notes').value = p.notes || '';
+  openModal('modal-patient');
+}
+
+document.getElementById('p-submit').addEventListener('click', async () => {
+  const id = document.getElementById('p-id').value;
+  const name = document.getElementById('p-name').value.trim();
+  if (!name) return toast('Please enter the patient name', 'ti-alert-triangle');
+  const payload = {
+    name,
+    age: Number(document.getElementById('p-age').value) || 0,
+    gender: document.getElementById('p-gender').value,
+    bloodType: document.getElementById('p-blood').value,
+    email: document.getElementById('p-email').value,
+    phone: document.getElementById('p-phone').value,
+    department: document.getElementById('p-dept').value,
+    diagnosis: document.getElementById('p-dx').value,
+    status: document.getElementById('p-status').value,
+    address: document.getElementById('p-address').value,
+    notes: document.getElementById('p-notes').value,
+  };
+  if (id) {
+    await Api.update('patients', id, payload);
+    toast('Patient updated');
+  } else {
+    payload.lastVisit = new Date().toISOString().slice(0, 10);
+    await Api.create('patients', payload);
+    toast('Patient added');
+  }
+  closeModal('modal-patient');
+  loadPatients();
+});
+
+async function viewPatient(id) {
+  const p = await Api.get('patients', id);
+  document.getElementById('view-content').innerHTML = `
+    <div class="modal-header">
+      <span class="modal-title">Patient Profile</span>
+      <button class="modal-close" onclick="closeModal('modal-view')"><i class="ti ti-x"></i></button>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
+      ${av(p.name, colorFor(p.name), 56)}
+      <div><div style="font-size:17px;font-weight:600">${escapeHtml(p.name)}</div><div style="font-size:12px;color:var(--t2)">PT-${String(p.id).padStart(4,'0')} · ${p.age}y / ${p.gender}</div></div>
+      <div style="margin-left:auto">${badge(p.status)}</div>
+    </div>
+    <div class="grid g2" style="margin-bottom:14px">
+      <div><div class="form-label">Department</div><div>${escapeHtml(p.department || '—')}</div></div>
+      <div><div class="form-label">Diagnosis</div><div>${escapeHtml(p.diagnosis || '—')}</div></div>
+      <div><div class="form-label">Blood Type</div><div>${p.bloodType || '—'}</div></div>
+      <div><div class="form-label">Last Visit</div><div>${p.lastVisit || '—'}</div></div>
+      <div><div class="form-label">Email</div><div>${escapeHtml(p.email || '—')}</div></div>
+      <div><div class="form-label">Phone</div><div>${escapeHtml(p.phone || '—')}</div></div>
+    </div>
+    <div style="margin-bottom:14px"><div class="form-label">Address</div><div>${escapeHtml(p.address || '—')}</div></div>
+    <div><div class="form-label">Notes</div><div style="color:var(--t2)">${escapeHtml(p.notes || 'No notes on file.')}</div></div>
+  `;
+  openModal('modal-view');
+}
+
+async function deletePatient(id) {
+  if (!confirm('Delete this patient record? This cannot be undone.')) return;
+  await Api.remove('patients', id);
+  toast('Patient deleted');
+  loadPatients();
+}
+
+document.getElementById('export-btn').addEventListener('click', async () => {
+  const res = await Api.list('patients', { limit: 500 });
+  const rows = res.data.map(p => [p.id, p.name, p.age, p.gender, p.department, p.diagnosis, p.status].join(','));
+  const csv = 'ID,Name,Age,Gender,Department,Diagnosis,Status\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'patients.csv';
+  a.click();
+});
+
+loadPatients().catch(e => { console.error(e); toast('Failed to load patients', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

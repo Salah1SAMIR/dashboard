@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div class="modal-overlay" id="modal-patient">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Add New Patient</span>
+      <button class="modal-close" onclick="closeModal('modal-patient')"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">First Name</label><input class="form-input" id="np-first" placeholder="Sarah"></div>
+      <div class="form-group"><label class="form-label">Last Name</label><input class="form-input" id="np-last" placeholder="Johnson"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Age</label><input class="form-input" id="np-age" type="number" placeholder="34"></div>
+      <div class="form-group"><label class="form-label">Gender</label><select class="form-input" id="np-gender"><option value="F">Female</option><option value="M">Male</option></select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Email Address</label><input class="form-input" id="np-email" type="email" placeholder="patient@email.com"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="np-phone" placeholder="+20 100 000 0000"></div>
+      <div class="form-group"><label class="form-label">Blood Type</label><select class="form-input" id="np-blood"><option>O+</option><option>A+</option><option>B+</option><option>AB+</option><option>O-</option><option>A-</option></select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Department</label><select class="form-input" id="np-dept"><option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option></select></div>
+    <div class="form-group"><label class="form-label">Medical Notes</label><textarea class="form-input" id="np-notes" placeholder="Any known allergies or conditions…"></textarea></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="closeModal('modal-patient')">Cancel</button>
+      <button class="btn btn-primary" id="np-submit"><i class="ti ti-user-plus"></i> Add Patient</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-apt">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Schedule Appointment</span>
+      <button class="modal-close" onclick="closeModal('modal-apt')"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="form-group"><label class="form-label">Patient Name</label><input class="form-input" id="na-patient" placeholder="Search or type patient name"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Doctor Name</label><input class="form-input" id="na-doctor" placeholder="Dr. ..."></div>
+      <div class="form-group"><label class="form-label">Department</label><select class="form-input" id="na-dept"><option>Cardiology</option><option>Neurology</option><option>Pediatrics</option><option>Orthopedics</option><option>Emergency</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Date</label><input class="form-input" id="na-date" type="date"></div>
+      <div class="form-group"><label class="form-label">Time</label><input class="form-input" id="na-time" type="time" value="09:00"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Type</label><select class="form-input" id="na-type"><option>Consultation</option><option>Follow-up</option><option>Procedure</option><option>Emergency</option><option>Check-up</option></select></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="closeModal('modal-apt')">Cancel</button>
+      <button class="btn btn-primary" id="na-submit"><i class="ti ti-calendar-plus"></i> Schedule</button>
+    </div>
+  </div>
+</div>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left">
+        <h1 id="greeting">Good day, Dr. Roberts 👋</h1>
+        <p id="subhead">Loading today's overview…</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="openModal('modal-apt')"><i class="ti ti-calendar-plus"></i> Schedule</button>
+        <button class="btn btn-primary" onclick="openModal('modal-patient')"><i class="ti ti-user-plus"></i> New Patient</button>
+      </div>
+    </div>
+
+    <div class="grid g4" style="margin-bottom:16px" id="metric-cards">
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+    </div>
+
+    <div class="grid g3" style="margin-bottom:16px">
+      <div class="card span2">
+        <div class="card-title">Department Load</div>
+        <div id="dept-load"><div class="spinner"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Quick Snapshot</div>
+        <div id="quick-snapshot"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <div class="grid g3">
+      <div class="card span2">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div class="card-title" style="margin-bottom:0">Today's Appointments</div>
+          <a class="btn btn-sm" href="/pages/appointments.html">View all <i class="ti ti-chevron-right"></i></a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Patient</th><th>Doctor</th><th>Time</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody id="dash-apts"><tr><td colspan="5"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Recent Patients</div>
+        <div id="dash-activity"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('dashboard');
+
+async function loadDashboard() {
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('subhead').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+  const [stats, aptsRes, patientsRes] = await Promise.all([
+    Api.stats(),
+    Api.list('appointments', { search: today, limit: 500 }),
+    Api.list('patients', { sort: 'id:desc', limit: 6 }),
+  ]);
+
+  // Metric cards
+  document.getElementById('metric-cards').innerHTML = `
+    <div class="metric">
+      <div class="metric-icon icon-blue"><i class="ti ti-users"></i></div>
+      <div class="metric-label">Total Patients</div>
+      <div class="metric-value">${stats.totals.patients.toLocaleString()}</div>
+      <div class="metric-trend trend-neu">Across ${stats.totals.clinics.toLocaleString()} clinics</div>
+    </div>
+    <div class="metric">
+      <div class="metric-icon icon-green"><i class="ti ti-calendar-check"></i></div>
+      <div class="metric-label">Today's Appointments</div>
+      <div class="metric-value">${stats.todayAppointments}</div>
+      <div class="metric-trend trend-neu">${stats.totals.appointments.toLocaleString()} total scheduled</div>
+    </div>
+    <div class="metric">
+      <div class="metric-icon icon-amber"><i class="ti ti-currency-dollar"></i></div>
+      <div class="metric-label">Total Revenue</div>
+      <div class="metric-value">${fmtMoney(stats.revenue.total).replace('.00','')}</div>
+      <div class="metric-trend trend-up"><i class="ti ti-trending-up"></i> ${fmtMoney(stats.revenue.collected).replace('.00','')} collected</div>
+    </div>
+    <div class="metric">
+      <div class="metric-icon icon-purple"><i class="ti ti-bed"></i></div>
+      <div class="metric-label">Bed Occupancy</div>
+      <div class="metric-value">${stats.bedOccupancyPct}%</div>
+      <div class="metric-trend trend-neu">Across all clinics</div>
+    </div>
+  `;
+
+  // Department load
+  const deptEntries = Object.entries(stats.deptLoad).sort((a, b) => b[1] - a[1]);
+  const maxVal = Math.max(...deptEntries.map(e => e[1]), 1);
+  document.getElementById('dept-load').innerHTML = deptEntries.map(([dept, count]) => `
+    <div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="font-weight:500">${escapeHtml(dept)}</span><span style="color:var(--t2)">${count} patients</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${Math.round(count / maxVal * 100)}%;background:${colorFor(dept)}"></div></div>
+    </div>`).join('');
+
+  // Quick snapshot
+  document.getElementById('quick-snapshot').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:7px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">Doctors</span><span style="font-size:20px;font-weight:700;color:var(--p)">${stats.totals.doctors.toLocaleString()}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">Inventory items</span><span style="font-size:20px;font-weight:700;color:var(--g)">${stats.totals.inventory.toLocaleString()}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">Low stock alerts</span><span style="font-size:20px;font-weight:700;color:var(--w)">${stats.lowStockCount}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sur2);border-radius:var(--rm)"><span style="font-size:12px;color:var(--t2)">Overdue invoices</span><span style="font-size:20px;font-weight:700;color:var(--r)">${fmtMoney(stats.revenue.overdue).replace('.00','')}</span></div>
+    </div>`;
+
+  // Today's appointments table
+  const todayApts = aptsRes.data.filter(a => a.date === today).slice(0, 6);
+  document.getElementById('dash-apts').innerHTML = todayApts.length ? todayApts.map(a => `
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:9px">${av(a.patientName, colorFor(a.patientName))}<span style="font-weight:500">${escapeHtml(a.patientName)}</span></div></td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(a.doctorName)}</td>
+      <td><span style="font-weight:600">${a.time}</span></td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(a.type)}</td>
+      <td>${badge(a.status)}</td>
+    </tr>`).join('') : `<tr><td colspan="5"><div class="empty-state"><i class="ti ti-calendar-off"></i>No appointments scheduled for today</div></td></tr>`;
+
+  // Recent patients
+  document.getElementById('dash-activity').innerHTML = patientsRes.data.map(p => `
+    <div class="tl-item">
+      <div class="tl-dot" style="background:${colorFor(p.name)}18">
+        <i class="ti ti-user-plus" style="color:${colorFor(p.name)};font-size:14px"></i>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--t)"><b>${escapeHtml(p.name)}</b> · ${escapeHtml(p.department)}</div>
+        <div style="font-size:11px;color:var(--t3);margin-top:2px">Last visit ${p.lastVisit}</div>
+      </div>
+    </div>`).join('');
+}
+
+loadDashboard().catch(e => { console.error(e); toast('Failed to load dashboard data', 'ti-alert-triangle'); });
+
+document.getElementById('np-submit').addEventListener('click', async () => {
+  const first = document.getElementById('np-first').value.trim();
+  const last = document.getElementById('np-last').value.trim();
+  if (!first || !last) return toast('Please enter a first and last name', 'ti-alert-triangle');
+  await Api.create('patients', {
+    name: `${first} ${last}`,
+    age: Number(document.getElementById('np-age').value) || 30,
+    gender: document.getElementById('np-gender').value,
+    email: document.getElementById('np-email').value,
+    phone: document.getElementById('np-phone').value,
+    bloodType: document.getElementById('np-blood').value,
+    department: document.getElementById('np-dept').value,
+    diagnosis: '—',
+    lastVisit: new Date().toISOString().slice(0, 10),
+    status: 'active',
+    notes: document.getElementById('np-notes').value,
+  });
+  closeModal('modal-patient');
+  toast('Patient added successfully');
+  loadDashboard();
+});
+
+document.getElementById('na-submit').addEventListener('click', async () => {
+  const patientName = document.getElementById('na-patient').value.trim();
+  const doctorName = document.getElementById('na-doctor').value.trim();
+  if (!patientName || !doctorName) return toast('Please enter patient and doctor names', 'ti-alert-triangle');
+  await Api.create('appointments', {
+    patientName, doctorName,
+    department: document.getElementById('na-dept').value,
+    date: document.getElementById('na-date').value || new Date().toISOString().slice(0, 10),
+    time: document.getElementById('na-time').value,
+    type: document.getElementById('na-type').value,
+    status: 'scheduled',
+  });
+  closeModal('modal-apt');
+  toast('Appointment scheduled');
+  loadDashboard();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventory — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div class="modal-overlay" id="modal-item">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add Inventory Item</span>
+      <button class="modal-close" onclick="closeModal('modal-item')"><i class="ti ti-x"></i></button>
+    </div>
+    <input type="hidden" id="inv-id">
+    <div class="form-group"><label class="form-label">Item Name</label><input class="form-input" id="inv-name" placeholder="Amoxicillin 500mg"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Category</label><select class="form-input" id="inv-cat"><option>Antibiotics</option><option>Analgesics</option><option>Cardiovascular</option><option>Vaccines</option><option>PPE</option><option>Endocrine</option><option>Equipment</option><option>Surgical Supplies</option></select></div>
+      <div class="form-group"><label class="form-label">SKU</label><input class="form-input" id="inv-sku" placeholder="AMX-500"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Quantity</label><input class="form-input" id="inv-qty" type="number" placeholder="1000"></div>
+      <div class="form-group"><label class="form-label">Max Stock</label><input class="form-input" id="inv-max" type="number" placeholder="2000"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Expiry Date</label><input class="form-input" id="inv-exp" type="date"></div>
+      <div class="form-group"><label class="form-label">Unit Price ($)</label><input class="form-input" id="inv-price" type="number" placeholder="0.45"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Supplier</label><input class="form-input" id="inv-sup" placeholder="PharmaCo"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button class="btn" onclick="closeModal('modal-item')">Cancel</button>
+      <button class="btn btn-primary" id="inv-submit"><i class="ti ti-plus"></i> Save Item</button>
+    </div>
+  </div>
+</div>
+
+<div id="layout-topbar"></div>
+<div class="app-body">
+  <div id="layout-sidebar"></div>
+  <main class="content">
+    <div class="ph">
+      <div class="ph-left"><h1>Inventory</h1><p>Medicines, supplies, and stock management</p></div>
+      <div class="btn-row">
+        <button class="btn" id="export-btn"><i class="ti ti-download"></i> Export</button>
+        <button class="btn btn-primary" onclick="openAddModal()"><i class="ti ti-plus"></i> Add Item</button>
+      </div>
+    </div>
+    <div class="grid g4" style="margin-bottom:16px" id="inv-metrics">
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+      <div class="metric"><div class="spinner"></div></div>
+    </div>
+    <div class="card">
+      <div class="search-row">
+        <div class="search-wrap"><i class="ti ti-search"></i><input type="text" class="search-input" id="search-input" placeholder="Search medications and supplies…"></div>
+        <select class="filter" id="filter-cat">
+          <option value="">All Categories</option>
+          <option>Antibiotics</option><option>Analgesics</option><option>Cardiovascular</option><option>Vaccines</option><option>PPE</option><option>Endocrine</option><option>Equipment</option><option>Surgical Supplies</option>
+        </select>
+        <select class="filter" id="filter-status">
+          <option value="">All Status</option>
+          <option value="in-stock">In Stock</option><option value="low-stock">Low Stock</option><option value="out-of-stock">Out of Stock</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Item Name</th><th>Category</th><th>SKU</th><th>Stock Qty</th><th>Level</th><th>Expiry</th><th>Unit Price</th><th>Supplier</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="inventory-table"><tr><td colspan="10"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span style="font-size:12px;color:var(--t2)" id="page-info"></span>
+        <div class="page-btns" id="page-btns"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/core.js"></script>
+<script>
+renderLayout('inventory');
+
+let state = { page: 1, limit: 20, search: '', category: '', status: '' };
+
+async function loadInventory() {
+  const params = { page: state.page, limit: state.limit, sort: 'id:desc' };
+  if (state.search) params.search = state.search;
+  if (state.category) params.category = state.category;
+  if (state.status) params.status = state.status;
+
+  const res = await Api.list('inventory', params);
+
+  document.getElementById('inventory-table').innerHTML = res.data.length ? res.data.map(i => {
+    const pct = i.maxStock ? Math.round(i.quantity / i.maxStock * 100) : 0;
+    return `
+    <tr>
+      <td style="font-weight:500">${escapeHtml(i.name)}</td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(i.category)}</td>
+      <td><code style="font-size:11px;background:var(--sur2);padding:2px 7px;border-radius:5px;color:var(--t2)">${escapeHtml(i.sku)}</code></td>
+      <td>
+        <div style="font-size:12px;font-weight:600">${i.quantity.toLocaleString()}</div>
+        <div class="stock-bar"><div class="stock-fill" style="width:${pct}%;background:${i.status==='out-of-stock'?'#dc2626':i.status==='low-stock'?'#d97706':'#059669'}"></div></div>
+      </td>
+      <td style="color:var(--t2);font-size:12px">${pct}%</td>
+      <td style="color:var(--t3);font-size:12px">${i.expiry || '—'}</td>
+      <td style="font-weight:600">$${Number(i.unitPrice).toFixed(2)}</td>
+      <td style="color:var(--t2);font-size:12px">${escapeHtml(i.supplier)}</td>
+      <td>${badge(i.status)}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-sm btn-icon" title="Edit" onclick="openEditModal(${i.id})"><i class="ti ti-edit"></i></button>
+          <button class="btn btn-sm btn-icon" title="Delete" onclick="deleteItem(${i.id})"><i class="ti ti-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="10"><div class="empty-state"><i class="ti ti-package"></i>No items match your filters</div></td></tr>`;
+
+  renderPagination(res);
+  loadMetrics();
+}
+
+async function loadMetrics() {
+  const all = await Api.list('inventory', { limit: 500 });
+  const items = all.data;
+  document.getElementById('inv-metrics').innerHTML = `
+    <div class="metric"><div class="metric-icon icon-blue"><i class="ti ti-package"></i></div><div class="metric-label">Total Items</div><div class="metric-value">${all.total.toLocaleString()}</div></div>
+    <div class="metric"><div class="metric-icon icon-amber"><i class="ti ti-alert-triangle"></i></div><div class="metric-label">Low Stock</div><div class="metric-value">${items.filter(i=>i.status==='low-stock').length}</div></div>
+    <div class="metric"><div class="metric-icon icon-red"><i class="ti ti-x"></i></div><div class="metric-label">Out of Stock</div><div class="metric-value">${items.filter(i=>i.status==='out-of-stock').length}</div></div>
+    <div class="metric"><div class="metric-icon icon-green"><i class="ti ti-check"></i></div><div class="metric-label">In Stock</div><div class="metric-value">${items.filter(i=>i.status==='in-stock').length}</div></div>`;
+}
+
+function renderPagination(res) {
+  const start = (res.page - 1) * res.limit + 1;
+  const end = Math.min(res.page * res.limit, res.total);
+  document.getElementById('page-info').textContent = res.total ? `Showing ${start}-${end} of ${res.total.toLocaleString()}` : '';
+  const btns = [];
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page <= 1 ? 'disabled' : ''} onclick="goPage(${res.page - 1})"><i class="ti ti-chevron-left"></i></button>`);
+  paginationRange(res.page, res.pages).forEach(p => {
+    if (p === '...') btns.push(`<span style="padding:0 6px;line-height:30px;color:var(--t3)">…</span>`);
+    else btns.push(`<button class="btn btn-sm page-btn${p === res.page ? ' current' : ''}" onclick="goPage(${p})">${p}</button>`);
+  });
+  btns.push(`<button class="btn btn-sm page-btn" ${res.page >= res.pages ? 'disabled' : ''} onclick="goPage(${res.page + 1})"><i class="ti ti-chevron-right"></i></button>`);
+  document.getElementById('page-btns').innerHTML = btns.join('');
+}
+function paginationRange(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const set = new Set([1, 2, total - 1, total, current - 1, current, current + 1]);
+  const arr = [...set].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = []; let prev = 0;
+  arr.forEach(p => { if (p - prev > 1) out.push('...'); out.push(p); prev = p; });
+  return out;
+}
+function goPage(p) { state.page = p; loadInventory(); }
+
+document.getElementById('search-input').addEventListener('input', debounce(e => { state.search = e.target.value; state.page = 1; loadInventory(); }, 350));
+document.getElementById('filter-cat').addEventListener('change', e => { state.category = e.target.value; state.page = 1; loadInventory(); });
+document.getElementById('filter-status').addEventListener('change', e => { state.status = e.target.value; state.page = 1; loadInventory(); });
+
+function computeStatus(qty, max) {
+  if (qty === 0) return 'out-of-stock';
+  if (qty < max * 0.25) return 'low-stock';
+  return 'in-stock';
+}
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Add Inventory Item';
+  document.getElementById('inv-id').value = '';
+  ['inv-name','inv-sku','inv-qty','inv-max','inv-exp','inv-price','inv-sup'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('inv-cat').value = 'Antibiotics';
+  openModal('modal-item');
+}
+
+async function openEditModal(id) {
+  const i = await Api.get('inventory', id);
+  document.getElementById('modal-title').textContent = 'Edit Inventory Item';
+  document.getElementById('inv-id').value = i.id;
+  document.getElementById('inv-name').value = i.name || '';
+  document.getElementById('inv-cat').value = i.category || 'Antibiotics';
+  document.getElementById('inv-sku').value = i.sku || '';
+  document.getElementById('inv-qty').value = i.quantity || 0;
+  document.getElementById('inv-max').value = i.maxStock || 0;
+  document.getElementById('inv-exp').value = i.expiry || '';
+  document.getElementById('inv-price').value = i.unitPrice || '';
+  document.getElementById('inv-sup').value = i.supplier || '';
+  openModal('modal-item');
+}
+
+document.getElementById('inv-submit').addEventListener('click', async () => {
+  const id = document.getElementById('inv-id').value;
+  const name = document.getElementById('inv-name').value.trim();
+  if (!name) return toast('Please enter the item name', 'ti-alert-triangle');
+  const qty = Number(document.getElementById('inv-qty').value) || 0;
+  const max = Number(document.getElementById('inv-max').value) || 1;
+  const payload = {
+    name,
+    category: document.getElementById('inv-cat').value,
+    sku: document.getElementById('inv-sku').value,
+    quantity: qty,
+    maxStock: max,
+    expiry: document.getElementById('inv-exp').value,
+    unitPrice: Number(document.getElementById('inv-price').value) || 0,
+    supplier: document.getElementById('inv-sup').value,
+    status: computeStatus(qty, max),
+  };
+  if (id) { await Api.update('inventory', id, payload); toast('Item updated'); }
+  else { await Api.create('inventory', payload); toast('Item added'); }
+  closeModal('modal-item');
+  loadInventory();
+});
+
+async function deleteItem(id) {
+  if (!confirm('Remove this inventory item?')) return;
+  await Api.remove('inventory', id);
+  toast('Item removed');
+  loadInventory();
+}
+
+document.getElementById('export-btn').addEventListener('click', async () => {
+  const res = await Api.list('inventory', { limit: 500 });
+  const rows = res.data.map(i => [i.id, i.name, i.category, i.quantity, i.status].join(','));
+  const csv = 'ID,Name,Category,Quantity,Status\n' + rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'inventory.csv';
+  a.click();
+});
+
+loadInventory().catch(e => { console.error(e); toast('Failed to load inventory', 'ti-alert-triangle'); });
+</script>
+</body>
+</html>

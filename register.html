@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create Account — MedSync</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-card wide">
+    <div class="auth-logo"><div class="auth-logo-icon"><i class="ti ti-heartbeat"></i></div><div class="auth-logo-text">MedSync</div></div>
+    <div class="auth-header"><h2>Create your account</h2><p>Start managing your clinic in minutes</p></div>
+    <div class="form-group">
+      <label class="form-label">I am a…</label>
+      <div class="role-grid">
+        <div class="role-opt sel" onclick="selectRole(this)" data-role="Doctor"><i class="ti ti-stethoscope"></i> Doctor</div>
+        <div class="role-opt" onclick="selectRole(this)" data-role="Admin"><i class="ti ti-building-hospital"></i> Clinic Admin</div>
+        <div class="role-opt" onclick="selectRole(this)" data-role="Nurse"><i class="ti ti-user-heart"></i> Nurse</div>
+        <div class="role-opt" onclick="selectRole(this)" data-role="Manager"><i class="ti ti-chart-pie"></i> Manager</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">First Name</label><input class="form-input" id="reg-first" placeholder="Sarah"></div>
+      <div class="form-group"><label class="form-label">Last Name</label><input class="form-input" id="reg-last" placeholder="Johnson"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Email Address</label><input class="form-input" id="reg-email" type="email" placeholder="sarah@clinic.com"></div>
+    <div class="form-group"><label class="form-label">Password</label><input class="form-input" id="reg-password" type="password" placeholder="Minimum 6 characters"></div>
+    <div class="form-group"><label class="form-label">Clinic / Department</label><input class="form-input" id="reg-dept" placeholder="Cairo Medical Center"></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;height:42px;font-size:14px;margin-top:4px" id="reg-btn"><i class="ti ti-rocket"></i> Create Account</button>
+    <div class="auth-footer">Already have an account? <a onclick="location.href='/pages/login.html'">Sign in</a></div>
+  </div>
+</div>
+<script src="/js/core.js"></script>
+<script>
+let selectedRole = 'Doctor';
+function selectRole(el) {
+  document.querySelectorAll('.role-opt').forEach(r => r.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedRole = el.dataset.role;
+}
+
+document.getElementById('reg-btn').addEventListener('click', async () => {
+  const first = document.getElementById('reg-first').value.trim();
+  const last = document.getElementById('reg-last').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  if (!first || !last || !email || password.length < 6) {
+    return toast('Please fill all fields (password min 6 chars)', 'ti-alert-triangle');
+  }
+  await Api.create('users', {
+    name: first + ' ' + last,
+    email, password,
+    role: selectedRole,
+    department: document.getElementById('reg-dept').value || 'General',
+  });
+  toast('Account created! Redirecting to sign in…');
+  setTimeout(() => location.href = '/pages/login.html', 800);
+});
+</script>
+</body>
+</html>
